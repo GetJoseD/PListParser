@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Plist Editor — Intune Config Tool</title>
+<style>
+  :root {
+    --bg: #0f1117; --surface: #1a1d27; --surface2: #22263a; --border: #2e3250;
+    --accent: #008AC0; --accent2: #00B2D5; --text: #e8eaf0; --text-muted: #7b8099;
+    --green: #a2b427; --orange: #F68628; --red: #dc3545; --radius: 8px;
+    --font: 'Segoe UI', system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+  header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 16px 24px; display: flex; align-items: center; gap: 12px; }
+  .logo { width: 36px; height: 36px; background: linear-gradient(135deg, var(--accent), var(--accent2)); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; color: #fff; }
+  header h1 { font-size: 18px; font-weight: 600; }
+  header p { font-size: 13px; color: var(--text-muted); }
+  .badge { margin-left: auto; background: var(--surface2); border: 1px solid var(--border); border-radius: 20px; padding: 4px 12px; font-size: 12px; color: var(--text-muted); }
+  main { flex: 1; display: grid; grid-template-columns: 1fr 1fr; height: calc(100vh - 69px); overflow: hidden; }
+  .panel { display: flex; flex-direction: column; border-right: 1px solid var(--border); overflow: hidden; }
+  .panel-header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 20px; display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; flex-shrink: 0; }
+  .panel-body { flex: 1; overflow-y: auto; padding: 20px; }
+  .dropzone { border: 2px dashed var(--border); border-radius: var(--radius); padding: 48px 24px; text-align: center; cursor: pointer; transition: all 0.2s; background: var(--surface2); }
+  .dropzone:hover, .dropzone.drag-over { border-color: var(--accent); background: rgba(0,138,192,0.05); }
+  .dropzone-icon { font-size: 36px; margin-bottom: 12px; }
+  .dropzone h3 { font-size: 15px; margin-bottom: 6px; }
+  .dropzone p { font-size: 13px; color: var(--text-muted); }
+  #file-input { display: none; }
+  .divider { display: flex; align-items: center; gap: 12px; margin: 16px 0; color: var(--text-muted); font-size: 13px; }
+  .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+  textarea { width: 100%; min-height: 180px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); font-family: 'Cascadia Code','Consolas',monospace; font-size: 12px; padding: 12px; resize: vertical; outline: none; transition: border-color 0.2s; }
+  textarea:focus { border-color: var(--accent); }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: var(--radius); border: none; cursor: pointer; font-size: 14px; font-weight: 500; transition: all 0.2s; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent2); }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text-muted); }
+  .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-green { background: var(--green); color: #fff; }
+  .btn-danger { background: var(--red); color: #fff; }
+  .btn-sm { padding: 6px 12px; font-size: 12px; }
+  .btn-row { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+  .key-list { display: flex; flex-direction: column; gap: 4px; }
+  .key-row { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); }
+  .key-row:hover { border-color: rgba(0,138,192,0.4); }
+  .key-row-header { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px; padding: 10px 14px; cursor: pointer; }
+  .key-name { font-size: 13px; font-weight: 500; color: var(--accent2); font-family: monospace; word-break: break-all; }
+  .type-badge { font-size: 10px; padding: 2px 8px; border-radius: 20px; background: var(--surface); border: 1px solid var(--border); color: var(--text-muted); white-space: nowrap; }
+  .type-string { border-color: #5b9bd5; color: #5b9bd5; }
+  .type-integer, .type-real { border-color: var(--orange); color: var(--orange); }
+  .type-boolean { border-color: var(--green); color: var(--green); }
+  .type-array { border-color: #9b59b6; color: #9b59b6; }
+  .type-dict { border-color: var(--accent); color: var(--accent); }
+  .key-control { padding: 0 14px 12px; }
+  .key-control input[type=text], .key-control input[type=number], .key-control input[type=datetime-local] { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 13px; padding: 8px 12px; outline: none; font-family: var(--font); }
+  .key-control input:focus { border-color: var(--accent); }
+  .toggle-wrap { display: flex; align-items: center; gap: 12px; }
+  .toggle { position: relative; width: 44px; height: 24px; flex-shrink: 0; }
+  .toggle input { display: none; }
+  .toggle-track { position: absolute; inset: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 24px; cursor: pointer; transition: all 0.2s; }
+  .toggle input:checked + .toggle-track { background: var(--accent); border-color: var(--accent); }
+  .toggle-thumb { position: absolute; width: 18px; height: 18px; background: #fff; border-radius: 50%; top: 2px; left: 2px; transition: transform 0.2s; pointer-events: none; }
+  .toggle input:checked ~ .toggle-thumb { transform: translateX(20px); }
+  .toggle-label { font-size: 13px; color: var(--text-muted); }
+  .nested-container { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .nested-row { display: grid; grid-template-columns: 160px 1fr auto; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+  .nested-row:last-child { border-bottom: none; }
+  .nested-row input { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 12px; padding: 6px 10px; outline: none; font-family: var(--font); }
+  .nested-row input:focus { border-color: var(--accent); }
+  .nested-key-label { font-family: monospace; font-size: 12px; color: var(--text-muted); word-break: break-all; }
+  .add-nested-btn { display: flex; align-items: center; gap: 6px; padding: 8px 12px; font-size: 12px; color: var(--text-muted); cursor: pointer; border-top: 1px solid var(--border); transition: color 0.2s; }
+  .add-nested-btn:hover { color: var(--accent); }
+  .chevron { width: 16px; height: 16px; flex-shrink: 0; transition: transform 0.2s; color: var(--text-muted); }
+  .chevron.open { transform: rotate(90deg); }
+  .empty-state { text-align: center; padding: 60px 24px; color: var(--text-muted); }
+  .empty-state .icon { font-size: 48px; margin-bottom: 16px; }
+  .empty-state h3 { font-size: 16px; color: var(--text); margin-bottom: 8px; }
+  .output-textarea { width: 100%; flex: 1; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); font-family: 'Cascadia Code','Consolas',monospace; font-size: 12px; padding: 16px; resize: none; outline: none; }
+  .output-controls { display: flex; gap: 10px; padding: 16px 20px; background: var(--surface); border-top: 1px solid var(--border); flex-shrink: 0; }
+  .toast { position: fixed; bottom: 24px; right: 24px; background: var(--green); color: #fff; padding: 12px 20px; border-radius: var(--radius); font-size: 14px; font-weight: 500; opacity: 0; transform: translateY(8px); transition: all 0.3s; z-index: 100; pointer-events: none; }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+  .section-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); margin-bottom: 8px; margin-top: 20px; }
+  .section-label:first-child { margin-top: 0; }
+  .filename-display { font-size: 12px; color: var(--accent2); background: rgba(0,178,213,0.1); border: 1px solid rgba(0,178,213,0.2); border-radius: 4px; padding: 4px 10px; margin-left: auto; font-family: monospace; }
+  .add-key-form { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-top: 16px; display: none; }
+  .add-key-form.visible { display: block; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  .form-row input, .form-row select { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 13px; padding: 8px 12px; outline: none; width: 100%; font-family: var(--font); }
+  .form-row select option { background: var(--surface); }
+  .form-row input:focus, .form-row select:focus { border-color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">P</div>
+  <div><h1>Plist Editor</h1><p>Upload, edit, and export Apple Property List files for Intune deployment</p></div>
+  <span class="badge">Intune / MDM</span>
+</header>
+<main>
+  <!-- LEFT: Input -->
+  <div class="panel">
+    <div class="panel-header">
+      ↑ Input
+      <span id="filename-badge" class="filename-display" style="display:none;"></span>
+    </div>
+    <div class="panel-body">
+      <div class="dropzone" id="dropzone" onclick="document.getElementById('file-input').click()">
+        <div class="dropzone-icon">📂</div>
+        <h3>Drop a .plist or .xml file here</h3>
+        <p>Or click to browse</p>
+      </div>
+      <input type="file" id="file-input" accept=".plist,.xml,.txt">
+      <div class="divider">or paste XML</div>
+      <div class="section-label">Raw Plist XML</div>
+      <textarea id="raw-input" placeholder="Paste your plist XML here..."></textarea>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="parsePlist()">⚡ Parse &amp; Edit</button>
+        <button class="btn btn-outline" onclick="clearAll()">✕ Clear</button>
+        <button class="btn btn-outline" onclick="loadExample()">📋 Load Example</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Editor + Output -->
+  <div style="display:flex;flex-direction:column;overflow:hidden;">
+    <div style="flex:1;overflow-y:auto;padding:20px;border-bottom:1px solid var(--border);">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;">
+        <div style="font-size:13px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;">🛠 Key Editor</div>
+        <span id="key-count" style="font-size:12px;color:var(--text-muted);background:var(--surface2);border:1px solid var(--border);border-radius:20px;padding:2px 10px;display:none;"></span>
+        <button id="add-key-btn" class="btn btn-outline btn-sm" style="margin-left:auto;display:none;" onclick="toggleAddKey()">+ Add Key</button>
+      </div>
+      <div class="add-key-form" id="add-key-form">
+        <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">New Key</div>
+        <div class="form-row">
+          <input type="text" id="new-key-name" placeholder="Key name">
+          <select id="new-key-type">
+            <option value="string">string</option>
+            <option value="integer">integer</option>
+            <option value="real">real</option>
+            <option value="boolean">boolean</option>
+            <option value="array">array</option>
+            <option value="dict">dict</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <input type="text" id="new-key-value" placeholder="Default value (optional)">
+        </div>
+        <div class="btn-row" style="margin-top:0;">
+          <button class="btn btn-primary btn-sm" onclick="addNewKey()">Add Key</button>
+          <button class="btn btn-outline btn-sm" onclick="toggleAddKey()">Cancel</button>
+        </div>
+      </div>
+      <div id="editor-area">
+        <div class="empty-state">
+          <div class="icon">🗂</div>
+          <h3>No plist loaded</h3>
+          <p>Upload or paste a plist file to start editing keys visually.</p>
+        </div>
+      </div>
+    </div>
+    <div style="flex:0 0 auto;display:flex;flex-direction:column;max-height:260px;">
+      <div class="panel-header">↓ Output Plist</div>
+      <textarea class="output-textarea" id="output-area" readonly placeholder="Edited plist XML will appear here..."></textarea>
+      <div class="output-controls">
+        <button class="btn btn-green btn-sm" onclick="generateOutput()">🔄 Regenerate</button>
+        <button class="btn btn-outline btn-sm" onclick="copyOutput()">📋 Copy</button>
+        <button class="btn btn-primary btn-sm" onclick="downloadOutput()">⬇ Download .plist</button>
+        <button class="btn btn-outline btn-sm" onclick="validateOutput()">✔ Validate</button>
+      </div>
+    </div>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+let plistData = [];
+let currentFilename = 'config.plist';
+
+// Drag & Drop
+const dz = document.getElementById('dropzone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag-over'); const f = e.dataTransfer.files[0]; if (f) readFile(f); });
+document.getElementById('file-input').addEventListener('change', e => { if (e.target.files[0]) readFile(e.target.files[0]); });
+
+function readFile(file) {
+  currentFilename = file.name.endsWith('.plist') ? file.name : file.name.replace(/\.[^.]+$/, '') + '.plist';
+  const r = new FileReader();
+  r.onload = ev => { document.getElementById('raw-input').value = ev.target.result; parsePlist(); };
+  r.readAsText(file);
+}
+
+function parsePlist() {
+  const raw = document.getElementById('raw-input').value.trim();
+  if (!raw) { showToast('Paste or upload a plist first.', 'red'); return; }
+  try {
+    const doc = new DOMParser().parseFromString(raw, 'text/xml');
+    if (doc.querySelector('parsererror')) throw new Error('XML parse error');
+    const rootDict = doc.querySelector('plist > dict');
+    if (!rootDict) throw new Error('No root dict found');
+    plistData = parseDictNode(rootDict);
+    renderEditor();
+    generateOutput();
+    showToast('Loaded — ' + plistData.length + ' keys');
+    document.getElementById('filename-badge').textContent = currentFilename;
+    document.getElementById('filename-badge').style.display = '';
+  } catch(e) { showToast('Error: ' + e.message, 'red'); }
+}
+
+function parseDictNode(el) {
+  const children = [...el.children], result = [];
+  for (let i = 0; i < children.length; i++) {
+    if (children[i].tagName.toLowerCase() !== 'key') continue;
+    const k = children[i].textContent.trim();
+    const v = children[++i];
+    if (v) result.push({ key: k, ...parseValueNode(v) });
+  }
+  return result;
+}
+
+function parseValueNode(el) {
+  const t = el.tagName.toLowerCase();
+  if (t === 'string') return { type: 'string', value: el.textContent };
+  if (t === 'integer') return { type: 'integer', value: parseInt(el.textContent, 10) };
+  if (t === 'real') return { type: 'real', value: parseFloat(el.textContent) };
+  if (t === 'true') return { type: 'boolean', value: true };
+  if (t === 'false') return { type: 'boolean', value: false };
+  if (t === 'date') return { type: 'date', value: el.textContent.trim() };
+  if (t === 'data') return { type: 'data', value: el.textContent.trim() };
+  if (t === 'array') return { type: 'array', value: [...el.children].map(c => parseValueNode(c)) };
+  if (t === 'dict') return { type: 'dict', value: parseDictNode(el) };
+  return { type: 'string', value: el.textContent };
+}
+
+function renderEditor() {
+  const area = document.getElementById('editor-area');
+  document.getElementById('add-key-btn').style.display = plistData.length ? '' : 'none';
+  document.getElementById('key-count').style.display = plistData.length ? '' : 'none';
+  document.getElementById('key-count').textContent = plistData.length + ' keys';
+  if (!plistData.length) { area.innerHTML = '<div class="empty-state"><div class="icon">🗂</div><h3>No keys found</h3><p>The plist appears to be empty.</p></div>'; return; }
+  area.innerHTML = '<div class="key-list" id="key-list"></div>';
+  plistData.forEach((item, idx) => renderKeyRow(idx, item));
+}
+
+function renderKeyRow(idx, item) {
+  const list = document.getElementById('key-list');
+  const row = document.createElement('div');
+  row.className = 'key-row';
+  const hdr = document.createElement('div');
+  hdr.className = 'key-row-header';
+  hdr.innerHTML = `<span class="key-name">${esc(item.key)}</span><span class="type-badge type-${item.type}">${item.type}</span><svg class="chevron" id="chev-${idx}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6,4 10,8 6,12"/></svg>`;
+  const ctrl = document.createElement('div');
+  ctrl.className = 'key-control';
+  ctrl.style.display = 'none';
+  ctrl.appendChild(buildControl(idx, item));
+  hdr.addEventListener('click', () => {
+    const open = ctrl.style.display !== 'none';
+    ctrl.style.display = open ? 'none' : 'block';
+    document.getElementById('chev-' + idx).classList.toggle('open', !open);
+  });
+  row.appendChild(hdr);
+  row.appendChild(ctrl);
+  list.appendChild(row);
+}
+
+function buildControl(idx, item) {
+  const wrap = document.createElement('div');
+  if (item.type === 'boolean') {
+    wrap.innerHTML = `<div class="toggle-wrap"><label class="toggle"><input type="checkbox" ${item.value ? 'checked' : ''} onchange="updateVal(${idx},this.checked);document.getElementById('tl${idx}').textContent=this.checked?'true':'false'"><div class="toggle-track"></div><div class="toggle-thumb"></div></label><span class="toggle-label" id="tl${idx}">${item.value ? 'true' : 'false'}</span></div>`;
+  } else if (item.type === 'integer') {
+    wrap.innerHTML = `<input type="number" step="1" value="${esc(String(item.value))}" oninput="updateVal(${idx},parseInt(this.value)||0)">`;
+  } else if (item.type === 'real') {
+    wrap.innerHTML = `<input type="number" step="any" value="${esc(String(item.value))}" oninput="updateVal(${idx},parseFloat(this.value)||0)">`;
+  } else if (item.type === 'date') {
+    wrap.innerHTML = `<input type="datetime-local" value="${(item.value||'').replace('Z','')}" oninput="updateVal(${idx},this.value+'Z')">`;
+  } else if (item.type === 'array') {
+    wrap.appendChild(buildArrayCtrl(idx, item));
+  } else if (item.type === 'dict') {
+    wrap.appendChild(buildDictCtrl(idx, item));
+  } else {
+    wrap.innerHTML = `<input type="text" value="${esc(String(item.value||''))}" oninput="updateVal(${idx},this.value)">`;
+  }
+  const del = document.createElement('div');
+  del.style.marginTop = '10px';
+  del.innerHTML = `<button class="btn btn-danger btn-sm" onclick="deleteKey(${idx})">✕ Delete Key</button>`;
+  wrap.appendChild(del);
+  return wrap;
+}
+
+function buildArrayCtrl(idx, item) {
+  const c = document.createElement('div');
+  c.className = 'nested-container';
+  (item.value || []).forEach((el, i) => {
+    const row = document.createElement('div');
+    row.className = 'nested-row';
+    row.style.gridTemplateColumns = 'auto 1fr auto';
+    row.innerHTML = `<span class="nested-key-label">[${i}]</span><input type="text" value="${esc(String(el.value !== undefined ? el.value : el))}" oninput="updateArrItem(${idx},${i},this.value)"><button class="btn btn-outline btn-sm" style="padding:4px 8px" onclick="removeArrItem(${idx},${i})">✕</button>`;
+    c.appendChild(row);
+  });
+  const add = document.createElement('div');
+  add.className = 'add-nested-btn';
+  add.textContent = '+ Add Item';
+  add.onclick = () => addArrItem(idx);
+  c.appendChild(add);
+  return c;
+}
+
+function buildDictCtrl(idx, item) {
+  const c = document.createElement('div');
+  c.className = 'nested-container';
+  (item.value || []).forEach((entry, i) => {
+    const row = document.createElement('div');
+    row.className = 'nested-row';
+    row.innerHTML = `<span class="nested-key-label">${esc(entry.key)}</span><input type="text" value="${esc(String(entry.value !== undefined ? entry.value : ''))}" oninput="updateDictItem(${idx},${i},this.value)"><button class="btn btn-outline btn-sm" style="padding:4px 8px" onclick="removeDictItem(${idx},${i})">✕</button>`;
+    c.appendChild(row);
+  });
+  const add = document.createElement('div');
+  add.className = 'add-nested-btn';
+  add.textContent = '+ Add Entry';
+  add.onclick = () => { const k = prompt('Key name:'); if (k) addDictItem(idx, k); };
+  c.appendChild(add);
+  return c;
+}
+
+let refreshTimer = null;
+function updateVal(idx, val) { plistData[idx].value = val; clearTimeout(refreshTimer); refreshTimer = setTimeout(generateOutput, 300); }
+function updateArrItem(idx, i, v) { plistData[idx].value[i].value = v; clearTimeout(refreshTimer); refreshTimer = setTimeout(generateOutput, 300); }
+function updateDictItem(idx, i, v) { plistData[idx].value[i].value = v; clearTimeout(refreshTimer); refreshTimer = setTimeout(generateOutput, 300); }
+function removeArrItem(idx, i) { plistData[idx].value.splice(i, 1); renderEditor(); generateOutput(); }
+function addArrItem(idx) { if (!Array.isArray(plistData[idx].value)) plistData[idx].value = []; plistData[idx].value.push({ type:'string', value:'' }); renderEditor(); generateOutput(); }
+function removeDictItem(idx, i) { plistData[idx].value.splice(i, 1); renderEditor(); generateOutput(); }
+function addDictItem(idx, key) { if (!Array.isArray(plistData[idx].value)) plistData[idx].value = []; plistData[idx].value.push({ key, type:'string', value:'' }); renderEditor(); generateOutput(); }
+function deleteKey(idx) { plistData.splice(idx, 1); renderEditor(); generateOutput(); showToast('Key deleted'); }
+
+function toggleAddKey() { document.getElementById('add-key-form').classList.toggle('visible'); }
+function addNewKey() {
+  const name = document.getElementById('new-key-name').value.trim();
+  const type = document.getElementById('new-key-type').value;
+  const rawVal = document.getElementById('new-key-value').value.trim();
+  if (!name) { showToast('Key name required', 'red'); return; }
+  let value;
+  if (type === 'boolean') value = rawVal === 'true';
+  else if (type === 'integer') value = parseInt(rawVal || '0');
+  else if (type === 'real') value = parseFloat(rawVal || '0');
+  else if (type === 'array' || type === 'dict') value = [];
+  else value = rawVal;
+  plistData.push({ key: name, type, value });
+  document.getElementById('new-key-name').value = '';
+  document.getElementById('new-key-value').value = '';
+  document.getElementById('add-key-form').classList.remove('visible');
+  renderEditor(); generateOutput();
+  showToast('Key added: ' + name);
+}
+
+function generateOutput() {
+  document.getElementById('output-area').value = buildPlistXml(plistData);
+}
+
+function buildPlistXml(data) {
+  const lines = ['<?xml version="1.0" encoding="UTF-8"?>','<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">','<plist version="1.0">','<dict>'];
+  data.forEach(item => { lines.push('\t<key>' + escXml(item.key) + '</key>'); lines.push(...serialize(item, 1)); });
+  lines.push('</dict>','</plist>');
+  return lines.join('\n');
+}
+
+function serialize(item, d) {
+  const t = '\t'.repeat(d), lines = [];
+  if (item.type === 'string') lines.push(t + '<string>' + escXml(String(item.value||'')) + '</string>');
+  else if (item.type === 'integer') lines.push(t + '<integer>' + (parseInt(item.value)||0) + '</integer>');
+  else if (item.type === 'real') lines.push(t + '<real>' + (parseFloat(item.value)||0) + '</real>');
+  else if (item.type === 'boolean') lines.push(t + (item.value ? '<true/>' : '<false/>'));
+  else if (item.type === 'date') lines.push(t + '<date>' + escXml(item.value||'') + '</date>');
+  else if (item.type === 'data') lines.push(t + '<data>' + (item.value||'') + '</data>');
+  else if (item.type === 'array') { lines.push(t+'<array>'); (item.value||[]).forEach(el => lines.push(...serialize(el, d+1))); lines.push(t+'</array>'); }
+  else if (item.type === 'dict') { lines.push(t+'<dict>'); (item.value||[]).forEach(e => { lines.push(t+'\t<key>'+escXml(e.key)+'</key>'); lines.push(...serialize(e, d+1)); }); lines.push(t+'</dict>'); }
+  return lines;
+}
+
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function escXml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function copyOutput() {
+  const t = document.getElementById('output-area').value;
+  if (!t) { showToast('Nothing to copy', 'red'); return; }
+  navigator.clipboard.writeText(t).then(() => showToast('Copied to clipboard'));
+}
+
+function downloadOutput() {
+  const t = document.getElementById('output-area').value;
+  if (!t) { showToast('Nothing to download', 'red'); return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([t], {type:'text/xml'}));
+  a.download = currentFilename;
+  a.click();
+}
+
+function validateOutput() {
+  const t = document.getElementById('output-area').value;
+  if (!t) { showToast('Generate output first', 'red'); return; }
+  try {
+    const doc = new DOMParser().parseFromString(t, 'text/xml');
+    if (doc.querySelector('parsererror')) throw '';
+    showToast('✔ Valid XML / Plist structure');
+  } catch { showToast('✗ Invalid XML', 'red'); }
+}
+
+function clearAll() {
+  plistData = [];
+  document.getElementById('raw-input').value = '';
+  document.getElementById('output-area').value = '';
+  document.getElementById('filename-badge').style.display = 'none';
+  document.getElementById('add-key-btn').style.display = 'none';
+  document.getElementById('key-count').style.display = 'none';
+  document.getElementById('editor-area').innerHTML = '<div class="empty-state"><div class="icon">🗂</div><h3>No plist loaded</h3><p>Upload or paste a plist file to start editing keys visually.</p></div>';
+}
+
+function loadExample() {
+  document.getElementById('raw-input').value = `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n<dict>\n  <key>KioskEnabled</key>\n  <true/>\n  <key>AllowedURL</key>\n  <string>https://example.minneapolismn.gov</string>\n  <key>IdleTimeoutSeconds</key>\n  <integer>300</integer>\n  <key>ShowStatusBar</key>\n  <false/>\n  <key>PinCode</key>\n  <string>1234</string>\n  <key>HomeButtonEnabled</key>\n  <true/>\n  <key>BrightnessLevel</key>\n  <real>0.75</real>\n  <key>Schedule</key>\n  <dict>\n    <key>StartTime</key>\n    <string>08:00</string>\n    <key>EndTime</key>\n    <string>20:00</string>\n    <key>DaysActive</key>\n    <string>Mon,Tue,Wed,Thu,Fri</string>\n  </dict>\n</dict>\n</plist>`;
+  currentFilename = 'kiosk-config.plist';
+  parsePlist();
+}
+
+function showToast(msg, type) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.background = type === 'red' ? 'var(--red)' : 'var(--green)';
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+</script>
+</body>
+</html>
